@@ -1,7 +1,7 @@
 # Open-VINC Examples
 
-獨立 C++／Python 入門範例：先運行一個 Module，再讓兩個 Module 傳遞計數訊息。框架固定為 **v0.1.2**，
-commit `466cfa60ae12798192df0ceae8ec175c48b70a76`。本專案使用公開 SDK 與 CMake functions。
+獨立 C++／Python 入門範例：先運行一個 Module，再讓兩個 Module 傳遞計數訊息。框架對應穩定 `main` 的 **v0.2.0**，
+來源 commit `33b9c7c0e83b50e68a8d8ab5a0efbea2d91d0226`。本專案使用公開 SDK 與 CMake functions。
 
 ## 教學順序
 
@@ -24,13 +24,14 @@ commit `466cfa60ae12798192df0ceae8ec175c48b70a76`。本專案使用公開 SDK �
 git clone https://github.com/JayTDawgzone1994/open-vinc-examples.git
 cd open-vinc-examples
 git submodule update --init framework/open-vinc
-git -C framework/open-vinc submodule update --init -- library/tcl/upstream library/fmt/upstream library/spdlog/upstream library/tomlplusplus/upstream
+git -C framework/open-vinc submodule update --init --recursive
+npm ci --prefix framework/open-vinc/src/vinc/ui/web
 ```
 
 需要 CMake 3.20 以上、Ninja，以及支援本框架所用 C++23 功能的工具鏈。
-Windows 使用 MSVC 開發者環境，Tcl 需要 NMAKE。此範例停用 Runtime Web UI 與 Python SDK，
-所以 C++ 入口不需要 Node.js、npm 或 Python 來建置／執行／測試。
-Linux/macOS 的相依與平台限制以框架 README 為準，這份範例的實機結果見下方。
+Windows 使用 MSVC 19.44 以上的開發者環境，Tcl 需要 NMAKE。App 配置需要 Python 3.11 以上；
+內建 UI 的建置需要 Node.js 與 npm。純 C++ App 不需要 Python Module 的 Development.Module 檔案。
+Windows、Linux、macOS 的框架與 SDK 驗證見框架文件；本範例的本輪結果見下方 v0.2.0 更新紀錄。
 
 ## 第一個運行模組
 
@@ -43,7 +44,7 @@ ctest --test-dir build/first-module-debug --output-on-failure
 ```
 
 Release 改用 `build/first-module-release` 與 `-DCMAKE_BUILD_TYPE=Release`。
-此入口新增 `helloModule`，不加入計數 Module 或應用訊息；中央仍登記框架內建的 `bagRecorder` 種類，但不自動啟動它。`hello.cpp` 使用 FrameworkLoop，
+此入口新增 `helloModule`，不加入計數 Module 或應用訊息；App 同時包含並自動啟動官方 Web UI 與 Recorder。`hello.cpp` 使用 FrameworkLoop，
 `on_start`／`on_stop` 印出 `hello started`／`hello stopped`；必要的 `module_interface` 回傳 1，尚不提供應用命令。
 沒有額外應用資源或使用者執行緒；正常停止由框架結束 pump 並執行清理 hook。
 `FIRST_MODULE_BUILD_TESTS` 控制這個入口的測試，與計數入口的 `COUNTER_BUILD_TESTS` 分開。
@@ -64,7 +65,7 @@ Release 改用 `build/first-module-release` 與 `-DCMAKE_BUILD_TYPE=Release`。
 `HelloModule` 是 C++ 類別，`hello_module` 是 CMake target，`helloModule` 是 ModuleType，
 `hello` 是固定實例名稱。重複啟動同名實例會被拒絕，第一篇不提供 `--name`。
 中央身分為 `first-module-example`，與計數入口分開；仍需維持 Host／Plugin 工具鏈、組態與 CRT 相容。
-此入口也是 build-tree 專案，不是可任意搬動的安裝包。
+App 與模組部署由 `vinc_add_app()` 管理；應一併保留產出的資源與授權目錄。
 
 `hello.shell` 實際執行中央與同一份啟動腳本，在 20 秒期限內驗證啟停輸出順序與中央正常退出。
 測試透過 Tcl 同步建立 Module，不使用固定 sleep。它不涵蓋 Ctrl+C、強制崩潰或跨平台行為。
@@ -92,7 +93,7 @@ Release 使用另一個目錄 `build/release` 及 `-DCMAKE_BUILD_TYPE=Release`�
 
 POSIX 對應執行檔是 `./build/debug/Vinc`。本專案明確將中央輸出到建置根目錄。
 `--shell-port 0` 避免占用固定的 5500 port；所有中央選項須放在 `-S` 之前。
-這是 build-tree 範例；Plugin catalog 含絕對路徑，不是可任意搬動的安裝包。
+App 使用自身執行檔提供 Host 角色，不需要獨立 ModuleHost.exe；部署時一併保留產出的模組、資源與授權目錄。
 
 在 **Vinc Shell** 輸入以下命令；每次等待看見接收輸出後再送下一筆：
 
@@ -122,7 +123,7 @@ exit
 ModuleType 為 `counterPublisher`／`counterSubscriber`，固定實例名稱為 `sender`／`receiver`；
 第一篇不提供 --name，重複啟動同名實例會被拒絕。兩個 Module 都使用 FrameworkLoop，
 callback 與 Shell hook 由同一個 pump 執行緒派送，不增加使用者執行緒。
-Publisher 省略容量選項，使用 v0.1.2 預設的 2 個 slot、每筆完整訊息映像上限 1 MiB。
+Publisher 省略容量選項，使用 v0.2.0 的 PublisherOptions 預設值。
 Subscriber 也省略選項，預設從 OldestRetained 接收，max_message_bytes=0 不另設接收大小上限；Publisher 的容量限制仍然存在。
 讀者過慢時仍可能被覆蓋，這不是每筆必達保證。
 OldestRetained 允許讀取 Publisher 加入時仍保留的資料；不能補回已覆蓋內容。
@@ -130,16 +131,16 @@ Receiver callback 取得已複製且驗證的本地訊息，應用程式不持�
 
 ## 測試與驗證
 
-- `counter.lifecycle`：透過公開 Manager／OutputHub，實際啟動兩個 ModuleHost，核對不同 PID、
+- `counter.lifecycle`：透過真實 App／Shell 啟動模組，核對不同 PID、
   訊息 1／2／3 與 publisher metadata、status／reset、錯誤命令與額外參數不改變計數、
-  reset 後繼續接收、OS 確認正常退出及輸出回收；
-  完整流程執行兩輪。依實際 callback 輸出等待，有明確期限，不用固定 sleep 猜資料送達。
+  reset 後繼續接收，以及正常關閉與中央程序結束；
+  由共用 Shell 驅動器執行計數、參數、RPC、腳本、日誌與自訂訊息情境；依實際輸出等待並有明確期限。
 - `counter.shell`：實際執行 Vinc、範例啟動腳本、發送命令、reset、錯誤命令與 exit，檢查正常退出。
-  訊息內容與程序回收由 lifecycle 測試精確驗證，不以停止訊息取代 OS 退出證據。
+  訊息內容、獨立 PID 與中央正常退出由 lifecycle 驅動器驗證。
 
 ## 待處理事項
 
-- 完整三平台驗證、Python 遠端 CI、指定實例名稱、安裝／可重定位封裝留待後續。
+- 指定實例名稱與更多使用者應用範例可另行加入；平台驗證紀錄由框架維護。
 - Ctrl+C 的行為沿用框架；本範例新增的測試驗證 exit／Manager 正常停止，不宣稱新增訊號測試。
 
 ## 單一 Module 實機紀錄（2026-10-25）
@@ -152,7 +153,7 @@ Windows x64、MSVC 19.51.36257、CMake 4.3.2、Ninja：
 - Debug 另依教學手動操作本機 Shell：`helloModule` → `help` → `exit`，確認
   `Started hello`、`hello Running MID=1 PID=...`、`hello stopped` 及全部 Module 程序退出訊息。
 - 首次受限環境的 MSVC 編譯器探測曾失敗（C1902）；同一工具鏈在可使用 PDB 服務的環境重新配置與建置成功，沒有修改框架或上游相依。
-- 未執行 Linux／macOS、Ctrl+C 或強制崩潰測試；新增 CI matrix 尚未在遠端執行。
+- 未執行 Linux、Ctrl+C 或強制崩潰測試；新增 CI matrix 尚未在遠端執行。
 
 ## 實機紀錄（2026-10-25）
 
@@ -161,14 +162,14 @@ Windows x64、MSVC 19.51.36257、CMake 4.3.2、Ninja：
 - Debug 與 Release 分別完成建置，兩組態 CTest 各 2/2 通過。
 - 每組態的 lifecycle 測試完整建立／收發／停止兩輪；Shell 測試另外執行真正的 Vinc 與 Tcl。
 - 測試紀錄位於本機 build/debug/Testing/Temporary/LastTest.log 與對應 Release 目錄；不提交生成檔。
-- 未執行 Linux/macOS 實機驗證。GitHub Actions 已提供 Windows Debug/Release 工作流程，遠端執行結果仍須以 Actions 為準。
+- 未執行 Linux 實機驗證。GitHub Actions 已提供 Windows Debug/Release 工作流程，遠端執行結果仍須以 Actions 為準。
 
 ## 接收函式可讀性調整（2026-10-26）
 
 - Subscriber 的 lambda 只呼叫 `on_message(std::move(message))`，計數與輸出移到具名成員函式。
   保留原有訊息所有權、callback 執行緒與輸出內容，不增加執行緒。
 - Windows x64／MSVC 19.51 的 Debug／Release 增量建置成功，`counter.lifecycle`、`counter.shell` 各 **2/2** 通過。
-- 本輪未驗證 Linux／macOS 或遠端 CI；不修改固定框架與上游相依。
+- 本輪未驗證 Linux 或遠端 CI；不修改固定框架與上游相依。
 
 ## Publisher 預設容量（2026-10-26）
 
@@ -190,7 +191,7 @@ Windows x64、MSVC 19.51.36257、CMake 4.3.2、Ninja：
   獨立 lifecycle 測試 target 明確要求 C++23、關閉 extensions 並維持相容 CRT。
 - Windows Debug／Release 的兩個入口重新配置、建置與測試通過：計數各 2/2、單一 Module 各 1/1。
 - 另從兩個全新目錄配置，確認 Apps 預設 ON、Python 預設 OFF，且測試可正確註冊；未從這兩個探測目錄完整重建。
-- 未修改固定框架或相依。Linux／macOS 與遠端 CI 未在本輪驗證。
+- 未修改固定框架或相依。Linux 與遠端 CI 未在本輪驗證。
 
 ## Module 指令教學（2026-10-26）
 
@@ -201,11 +202,11 @@ Windows x64、MSVC 19.51.36257、CMake 4.3.2、Ninja：
 - Windows x64／MSVC 19.51 的 Debug／Release 建置成功，計數範例各 2/2 測試通過。
 - Debug 另按教學手動操作預設 Shell port：status 1 → reset → status 0 → unknown 回傳 1，
   再查詢仍為 0，發送下一筆 sequence 2 後計數為 1，最後確認兩個程序正常退出。
-- Linux／macOS、遠端 CI 與其他故障情境未在本輪驗證。
+- Linux、遠端 CI 與其他故障情境未在本輪驗證。
 
 ## Python 入門範例（2026-10-26）
 
-`python/` 是獨立建置入口，部署 helloModule、counterPublisher、counterSubscriber、parameterPublisher、rpcPublisher、rpcSubscriber、logPublisher、logSubscriber 八個 Python Module，
+`python/` 是獨立建置入口，部署 helloModule、counterPublisher、counterSubscriber、parameterPublisher、rpcPublisher、rpcSubscriber、logPublisher、logSubscriber、sensorPublisher、sensorSubscriber 十個 Python Module，
 共用根目錄的 CounterSample.msg。ModuleType 與實例名稱對應 C++ 教學，讓 Shell 操作保持相同。
 不加入同名的 C++ Plugin，以免掃描時衝突。
 
@@ -214,7 +215,7 @@ Windows x64、MSVC 19.51.36257、CMake 4.3.2、Ninja：
 ```powershell
 git -C framework/open-vinc submodule update --init -- library/pybind11/upstream
 py -3.13 -m venv .venv
-cmake -S python -B build/python -G Ninja -DCMAKE_BUILD_TYPE=Release "-DPython_EXECUTABLE=$PWD/.venv/Scripts/python.exe"
+cmake -S python -B build/python -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/python
 .\build\python\Vinc.exe --python .\.venv\Scripts\python.exe
 ```
@@ -239,7 +240,7 @@ ctest --test-dir build/python --output-on-failure
   成功路徑使用既有隔離 CPython 副本（open-vinc/build/runtime-investigation/python），搭配 VS 提供的
   14.51.36247 Runtime；也以該副本建立的 .venv 跑通相同流程。未修改系統 Python 或固定框架。
   若遇 incompatible MSVC Runtime，依錯誤的實際 DLL 路徑修正部署；只更新系統 DLL 不一定能修正 Python 自帶舊副本。
-- Python SDK 的 CI 尚未配置相容環境，Linux／macOS 未驗證。
+- Python SDK 的 CI 尚未配置相容環境，Linux 未驗證。
 
 ## 運行中修改參數（2026-10-26）
 
@@ -277,7 +278,7 @@ exit
 - 各建置目錄保留 parameters-test.log 或 python-test.log。不同組態的 Python 測試須依序執行，
   避免相同 VINC_NAME 的中央同時啟動；不修改框架的單實例防護。
 - C++ Windows CI 增加參數 Shell 流程，測試驅動器使用 setup-python 3.13；遠端尚未執行。
-  Python SDK 的遠端 CI、Linux／macOS 仍待驗證。參數保存與重啟的新增驗證見下方紀錄。
+  Python SDK 的遠端 CI、Linux 仍待驗證。參數保存與重啟的新增驗證見下方紀錄。
 
 ## 第一個 RPC（2026-10-26）
 
@@ -306,7 +307,7 @@ Windows x64、MSVC 19.51.36257、CMake 4.3.2、Ninja、相容 CPython 3.13.12 �
 - RPC 核對 0／1／2、重複查詢不改值、reset 後 0、下一筆後 1；目標尚未啟動時回報 NotFound，
   啟動目標後可再呼叫成功。額外參數／未知指令回傳 1；sender PID 在失敗與成功後保持相同，receiver 為不同 PID。
   各次查詢等候新完成輸出，所有等待有期限；最後檢查停止輸出與中央退出碼 0。
-- C++ CI 的 Shell 步驟加入 RPC，遠端尚未執行。Python SDK 遠端 CI、Linux／macOS 和 C++↔Python 混合配對
+- C++ CI 的 Shell 步驟加入 RPC，遠端尚未執行。Python SDK 遠端 CI、Linux 和 C++↔Python 混合配對
   未在本輪驗證；本輪不修改框架、協定、工具鏈或系統 Python。
 
 ## 參數保存與重啟（2026-10-26）
@@ -324,7 +325,7 @@ Windows x64、MSVC 19.51.36257、CMake 4.3.2、Ninja、相容 CPython 3.13.12 �
   Python Debug／Release 的 python.tutorials 各 1/1 通過，仍包含四情境，parameters 現在涵蓋兩次中央啟動。
   本輪只修改測試與文件，沿用已建置的相同執行檔；沒有重新編譯 Module 或 SDK。
 - 各建置目錄的 native-tutorials.log／python-test.log 含 Parameters saved、RESTART AFTER PARAM SAVE、sequence 5／10。
-  本機確認測試後原參數檔的 saved value 維持 1。遠端 CI、Linux／macOS 未驗證。
+  本機確認測試後原參數檔的 saved value 維持 1。遠端 CI、Linux 未驗證。
 
 ## 啟動腳本（2026-10-26）
 
@@ -351,7 +352,7 @@ Windows x64、MSVC 19.51.36257、CMake 4.3.2、Ninja、相容 CPython 3.13.12 �
   Python Debug／Release 的 python.tutorials 各 1/1 通過，包含 hello、counter、parameters、rpc、startup 五情境。
   本輪沿用既有二進位，不重建未修改的 Module／SDK。等待有期限，失敗只清理本次程序樹。
 - native-tutorials.log／python-test.log 記錄 -S、重複執行錯誤與 INTERACTIVE SRUN。
-  C++ CI 已納入 startup 情境；遠端 CI、Linux／macOS、內嵌腳本、取消及 Tcl 控制流程未在本輪驗證。
+  C++ CI 已納入 startup 情境；遠端 CI、Linux、內嵌腳本、取消及 Tcl 控制流程未在本輪驗證。
 
 ## 模組日誌（2026-10-26）
 
@@ -382,7 +383,7 @@ Windows x64／MSVC 19.51.36257／CMake 4.3.2／Ninja／相容 CPython 3.13.12 �
 - RPC 失敗有 Error，無效命令有 Warn，之後正常查詢仍成功。log show off 後仍可收訊、查詢與正常退出，
   且新的中央日誌檔包含關閉顯示後的 sequence=3、四個等級與 sender stopped。
   只讀取本次中央新增的日誌檔，不改寫或刪除既有日誌；所有程序等待有期限並清理本次程序樹。
-- C++ CI 已加入 logging 情境；遠端 CI、Python SDK 遠端 CI、Linux／macOS、過載或磁碟故障未在本輪驗證。
+- C++ CI 已加入 logging 情境；遠端 CI、Python SDK 遠端 CI、Linux、過載或磁碟故障未在本輪驗證。
 
 ## 入門函式註解（2026-10-27）
 
@@ -398,7 +399,7 @@ Windows x64／MSVC 19.51.36257／CMake 4.3.2／Ninja／相容 CPython 3.13.12 �
 - Windows x64：C++ Debug／Release 增量建置成功，counter.lifecycle／counter.shell 各 2/2 通過；
   原生 Shell 的 parameters、rpc、startup、logging 四情境各通過。Hello 獨立入口 Debug／Release 建置及 hello.shell 各 1/1 通過。
 - Python Debug／Release 建置與部署完成，python.tutorials 各 1/1 通過，包含六個教學情境。
-  中文註解由網站顯示層套用，範例保留英文註解；未驗證 Linux／macOS、遠端 CI 或新增任何 Runtime 行為。
+  中文註解由網站顯示層套用，範例保留英文註解；未驗證 Linux、遠端 CI 或新增任何 Runtime 行為。
 
 ## 自訂訊息（2026-10-31）
 
@@ -420,5 +421,31 @@ Windows x64／MSVC 19.51.36257／CMake 4.3.2／Ninja／相容 CPython 3.13.12 �
   Python Debug、Release SDK 建置及 python.tutorials 各 1/1 通過，包含新增情境在內共七個情境。
   使用既有 CPython 3.13.12 環境；本輪未更動 Python 或 CRT 安裝。
 - custom_message 情境檢查錯誤指令、兩次完整數值／字串接收、正常停止與中央退出。
-  沿用每個等待最多 10 秒與 finally 清理程序的驅動器。C++ CI 增加此情境；遠端 CI、Linux／macOS 未於本輪驗證。
+  沿用每個等待最多 10 秒與 finally 清理程序的驅動器。C++ CI 增加此情境；遠端 CI、Linux 未於本輪驗證。
   本次範例先做本機 commit 供網站讀取不可變片段，尚未 push。
+
+
+## v0.2.0 穩定 main 同步（2026-11-04）
+
+- 框架更新至 main／v0.2.0 的 `33b9c7c0e83b50e68a8d8ab5a0efbea2d91d0226`。
+  三個教學入口均以 `vinc_add_app(Vinc INSTANCE_NAME ... VINC_BUILD_CONFIG ...)` 組裝；
+  根目錄／first-module 的 vinc.conf 明確選擇模組，Python 使用產生的設定檔選擇專案 .venv。
+  啟用的是各 App 的 Python 綁定，不再使用 VINC_BUILD_PYTHON；VINC_BUILD_APPS=OFF 只略過框架示範 App。
+- 官方 UI／Recorder 隨 App 自動啟動；中央與原生 Host 使用同一份 Vinc.exe。
+  沒有獨立 ModuleHost.exe 的部署依賴。輸出仍保留在各教學 build 根目錄，方便原有命令沿用。
+- Python 指定其他環境時使用 `-DTUTORIAL_PYTHON_EXECUTABLE=完整路徑`；預設由 vinc.conf.in 填入專案 .venv。
+  新版 Windows Python 綁定有獨立 CRT 規則，現況以框架 Python README 為準。
+- 移除使用者自行建立 Manager 的舊 lifecycle 測試，改從正式 App／Shell 驅動計數、參數、RPC、啟動腳本、日誌與自訂訊息。
+  對應新版 Shell 的無效參數／腳本錯誤文字。一般指令仍限 10 秒，正常關閉保留 30 秒供官方模組的關閉寬限期使用。
+- Windows x64／MSVC 19.51.36257／Ninja：根目錄 Debug、Release 均建置成功，CTest 各 2/2 通過；
+  first-module Debug、Release 均建置成功，hello.shell 各 1/1 通過。
+  本次使用新的 build/v02-* 目錄，沒有清除或覆寫先前建置。
+- **實測未解事項：** Windows Python Debug 與 Release 均在固定框架的 runtime_metadata.py／validate_static_imports
+  拒絕 `api-ms-win-core-synch-l1-2-0.dll`，因此沒有完成 Python App 建置／Runtime 測試。
+  .pyd 已連結但 metadata 檢查失敗；這不是 Python 模組語法錯誤。來源與綁定使用同一固定框架，沒有修改／略過驗證。
+  後續須由框架維護者審查該 Windows API import 或選擇已驗收工具鏈，再重跑兩組態。
+- 本機 8080 連接埠無法監聽，官方 UI 的自動啟動紀錄有失敗；其餘服務與本篇指定流程仍可完成。
+  原生 Debug 起初因 Shell 診斷文字不同而失敗，調整測試後通過；Release 的關閉等待原本過短，對應官方模組寬限期後通過。
+  這些紀錄不改寫為第一次即全數通過。
+- 相依、UI 與組裝的更新同步反映於 CI。框架 Windows／Linux／macOS 的驗證報告在固定來源中維護；
+  此處不重複維護已過時的平台待辦說法。尚未 push。

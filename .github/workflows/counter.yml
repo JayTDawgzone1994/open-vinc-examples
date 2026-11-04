@@ -16,9 +16,13 @@ jobs:
         with:
           submodules: true
       - name: Initialize C++ dependencies
-        run: git -C framework/open-vinc submodule update --init -- library/tcl/upstream library/fmt/upstream library/spdlog/upstream library/tomlplusplus/upstream
+        run: git -C framework/open-vinc submodule update --init --recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install runtime UI build dependencies
+        run: npm ci --prefix framework/open-vinc/src/vinc/ui/web
       - uses: actions/setup-python@v5
-        if: matrix.example == '.'
         with:
           python-version: '3.13'
       - name: Configure, build and test in the MSVC environment

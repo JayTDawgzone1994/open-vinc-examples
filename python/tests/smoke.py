@@ -10,6 +10,8 @@ import threading
 import time
 
 COMMAND_TIMEOUT = 10
+# Official UI/Recorder shutdown has its own bounded grace periods.
+SHUTDOWN_TIMEOUT = 30
 EXAMPLE_ROOT = Path(__file__).resolve().parents[2]
 STARTUP_SCRIPT = "scripts/rpc-startup.tcl"
 
@@ -46,8 +48,8 @@ class Shell:
             self.lines.put(line)
         self.lines.put(None)
 
-    def wait_for(self, marker):
-        deadline = time.monotonic() + COMMAND_TIMEOUT
+    def wait_for(self, marker, timeout=COMMAND_TIMEOUT):
+        deadline = time.monotonic() + timeout
         while marker not in self.pending:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -63,14 +65,14 @@ class Shell:
         end = self.pending.index(marker) + len(marker)
         self.pending = self.pending[end:]
 
-    def command(self, command, expected):
+    def command(self, command, expected, timeout=COMMAND_TIMEOUT):
         self.process.stdin.write(command + "\n")
         self.process.stdin.flush()
-        self.wait_for(expected)
+        self.wait_for(expected, timeout)
 
     def finish(self):
-        self.command("exit", "All module processes exited")
-        if self.process.wait(timeout=COMMAND_TIMEOUT) != 0:
+        self.command("exit", "All module processes exited", SHUTDOWN_TIMEOUT)
+        if self.process.wait(timeout=SHUTDOWN_TIMEOUT) != 0:
             raise AssertionError(self.transcript)
 
     def cleanup(self):
@@ -79,7 +81,7 @@ class Shell:
         try:
             self.process.stdin.write("exit\n")
             self.process.stdin.flush()
-            self.process.wait(timeout=COMMAND_TIMEOUT)
+            self.process.wait(timeout=SHUTDOWN_TIMEOUT)
         except (OSError, subprocess.TimeoutExpired):
             if os.name == "nt":
                 subprocess.run(
@@ -160,7 +162,7 @@ def parameters(shell):
     shell.command("receiver status", "received=3")
 
     # Invalid parameter values do not change the live value or stop the Module.
-    shell.command("param set sender.step nope", "Invalid Value")
+    shell.command("param set sender.step nope", "Invalid parameter value")
     shell.command("param get sender.step", "= 5")
     shell.command("sender send", "received sequence=16 publisher=sender")
     shell.command("param set sender.step 18446744073709551615", "step=18446744073709551615")
@@ -237,7 +239,7 @@ def startup_scripts(shell):
     shell.command("sender count", "RPC received=0")
     shell.command("sender send", "received sequence=1 publisher=sender")
     shell.command("sender count", "RPC received=1")
-    shell.command("srun " + STARTUP_SCRIPT, "Script error in " + STARTUP_SCRIPT)
+    shell.command("srun " + STARTUP_SCRIPT, "Module name already exists")
     # The duplicate receiver name stops the script and leaves existing Modules alive.
     shell.command("sender count", "RPC received=1")
     shell.command("help", "sender Running")

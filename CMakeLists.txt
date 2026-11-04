@@ -7,7 +7,7 @@ endif()
 
 set(VINC_NAME "counter-example" CACHE STRING "Central instance identity")
 set(VINC_BUILD_EXAMPLES OFF CACHE BOOL "Build the framework's own examples")
-set(VINC_BUILD_UI OFF CACHE BOOL "Build the runtime Web UI")
+set(VINC_BUILD_APPS OFF CACHE BOOL "Build the framework's demonstration app")
 set(BUILD_TESTING OFF CACHE BOOL "Build the framework's internal tests")
 
 add_subdirectory(framework/open-vinc/src open-vinc)
@@ -22,15 +22,18 @@ add_module(counter_subscriber
     SOURCES modules/subscriber.cpp
 )
 
+add_subdirectory(parameters)
+add_subdirectory(rpc)
+add_subdirectory(logging)
+add_subdirectory(custom-message)
+
+vinc_add_app(Vinc INSTANCE_NAME "${VINC_NAME}" VINC_BUILD_CONFIG vinc.conf)
+
 # Keep the tutorial's executable path stable. Tcl deployment follows this target.
-set_target_properties(shell PROPERTIES
+set_target_properties(Vinc PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}"
 )
 
-add_subdirectory(parameters)
-add_subdirectory(rpc)
-add_subdirectory(logging)
-add_subdirectory(custom-message)
 include(tests/CMakeLists.txt)
