@@ -2,7 +2,6 @@ cmake_minimum_required(VERSION 3.20)
 project(open_vinc_python_tutorials LANGUAGES C CXX)
 
 set(VINC_NAME "python-tutorials" CACHE STRING "Central instance identity")
-set(VINC_BUILD_EXAMPLES OFF CACHE BOOL "Build the framework's own examples")
 set(VINC_BUILD_APPS OFF CACHE BOOL "Build the framework's demonstration app")
 set(BUILD_TESTING OFF CACHE BOOL "Build the framework's internal tests")
 

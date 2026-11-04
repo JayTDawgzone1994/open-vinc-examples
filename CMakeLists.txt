@@ -6,7 +6,6 @@ if(MSVC)
 endif()
 
 set(VINC_NAME "counter-example" CACHE STRING "Central instance identity")
-set(VINC_BUILD_EXAMPLES OFF CACHE BOOL "Build the framework's own examples")
 set(VINC_BUILD_APPS OFF CACHE BOOL "Build the framework's demonstration app")
 set(BUILD_TESTING OFF CACHE BOOL "Build the framework's internal tests")
 
