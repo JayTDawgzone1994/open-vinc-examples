@@ -3,6 +3,11 @@ if(COUNTER_BUILD_TESTS)
     enable_testing()
     vinc_get_app_path(Vinc app_exe)
     find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME native.advanced COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_LIST_DIR}/../python/tests/advanced.py" "${app_exe}"
+        - "${CMAKE_CURRENT_BINARY_DIR}/native-advanced"
+    )
+    set_tests_properties(native.advanced PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
     add_test(NAME counter.lifecycle COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_LIST_DIR}/../python/tests/smoke.py" "${app_exe}"
         - "${CMAKE_CURRENT_BINARY_DIR}/native-tutorials.log"

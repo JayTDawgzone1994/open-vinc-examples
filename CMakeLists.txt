@@ -26,6 +26,7 @@ add_subdirectory(rpc)
 add_subdirectory(logging)
 add_subdirectory(custom-message)
 add_subdirectory(monitoring)
+add_subdirectory(advanced)
 
 vinc_add_app(Vinc INSTANCE_NAME "${VINC_NAME}" VINC_BUILD_CONFIG vinc.conf)
 

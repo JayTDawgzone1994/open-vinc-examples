@@ -3,6 +3,33 @@
 獨立 C++／Python 入門範例：先運行一個 Module，再讓兩個 Module 傳遞計數訊息。框架對應穩定 `main` 的 **v0.3.2**，
 來源 commit `868c951d9259b9cdb7ee316a1f868a9230abccc1`。本專案使用公開 SDK 與 CMake functions。
 
+## 進階實作 / Practical guides
+
+官網的 [24 篇進階實作](https://openvinc.com/zh-tw/getting-started/overview/) 與 [English guides](https://openvinc.com/getting-started/overview/) 共用下列來源。
+先依下方建置說明準備 App。要重跑影像計時，請用 Release，將兩個建置目錄分別設為 `build/lab` 和 `build/lab-python`。
+
+| ModuleType | Instance | What to try in Vinc Shell |
+| --- | --- | --- |
+| `frameCamera` | `frontCamera` or `backCamera` with `second` | `push 64 10`, `prepare` then `commit`, `loan`, `stats` |
+| `frameViewer` | `detector` or `monitor` with `second` | `status`, `last`, `pause`, `resume` |
+| `loopProbe` | `probe` | `pause`, `finish`, `shell health probe` with a `counterPublisher` |
+| `pairProbe 0`, `1` or `2` | `pair` | Send images and counter messages from separate publishers |
+| `countClient` | `query` | Start `rpcSubscriber` first. Try `sync`, `async` and `guard` |
+| `stepService` and `stepClient` | `ledger` and `caller` | `caller slow`, `ledger status`, `caller retry`, `caller invalid` |
+| `configProbe` | `sender` | `sender status` before and after changing `sender.step` or `sender.width` |
+
+Use a fresh tutorial App per experiment, with no other user modules running. The native [modules](advanced/) and [Python equivalents](python/modules/) share [message definitions](messages/). Handlers in the labs deliberately simulate blocked readers, stale data and service delays. The in-memory RPC example handles only a single ordered stream and cannot deduplicate across restarts.
+
+- [Latency driver and raw data](advanced/results/README.md) cover four local paths. Do not compare timestamps between machines.
+- From the repository root use `srun scripts/advanced.tcl ok` in Vinc Shell. The other modes are `fail`, `uncaught` and `cancel`. Inspect `help --verbose` after each. Stop remaining instances before repeating.
+- [accept.py](advanced/accept.py) connects to a running `--control` App via vinc-pytools. Set `VINC_CONTROL_TRANSPORT` and `PYTHONPATH` as in the [Control API guide](https://openvinc.com/guides/control-api/). Pass `counter-example` or `python-tutorials`. Run only against your own isolated test instance.
+- [Advanced Shell tests](python/tests/advanced.py) run through CTest using the same built App as the original smoke tests. Use a clean example configuration. The tests exercise errors on purpose and use a temporary directory for recordings.
+
+### 進階實作驗證
+
+Windows x64、MSVC 19.51、Ninja、CPython 3.13.12，框架 `868c951`。Debug 和 Release 的原生 App 各 3/3、Python App 各 2/2 通過。每個組態包含 24 個進階 Shell 情境。測試機預設 UI 埠 31411 已被占用，本機測試建置改用 18422 和 18423。Python 使用 `TUTORIAL_PYTHON_EXECUTABLE` 指定相容的虛擬環境。
+另在同機 IPv4 loopback 驗證跨 App 同名 Topic、來源重啟、schema mismatch 與復原。實體區網結果不能由此推算。Web UI 開啟預覽會增加 Lazy Publisher 讀者，暫停後需等待回收。兩種 App 都以獨立的 Python 控制端完成啟停、逾時查回及收件驗收。
+
 ## 教學順序
 
 | 範例 | 建置入口 | 學習目標 |
