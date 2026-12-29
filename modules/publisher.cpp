@@ -29,7 +29,7 @@ public:
         return {};
     }
 
-    vinc::Result<std::int32_t> module_interface(std::vector<std::string> args) override {
+    vinc::Result<vinc::CommandReply> module_interface(std::vector<std::string> args) override {
         // Command hook: called when Shell addresses this instance.
         // Return 0 for success or 1 to report a command error.
         // Native Shell includes the target. Direct Manager callers may omit it.

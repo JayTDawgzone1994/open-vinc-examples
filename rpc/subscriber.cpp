@@ -31,7 +31,7 @@ public:
         subscriber_.emplace(std::move(*subscriber));
 
         auto registered = context.register_rpc<vinc::GetCountRequest, vinc::GetCountResponse>(
-            "get_count", {},
+            "get_count",
             [this](const vinc::GetCountRequest& request, vinc::GetCountResponse& response) {
                 return get_count(request, response);
             });
@@ -43,7 +43,7 @@ public:
         return {};
     }
 
-    vinc::Result<std::int32_t> module_interface(std::vector<std::string> args) override {
+    vinc::Result<vinc::CommandReply> module_interface(std::vector<std::string> args) override {
         // Command hook: called when Shell addresses this instance.
         // Return 0 for success or 1 to report a command error.
         if (!args.empty() && args.front() == get_module_name()) {

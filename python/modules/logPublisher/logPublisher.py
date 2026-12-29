@@ -14,6 +14,8 @@ class Module(vinc.BaseModule, mode=vinc.RunMode.FrameworkLoop):
             vinc.messages.CounterSample, "tutorial/counter"
         )
         self.next_sequence = 1
+        self.client = None
+        self.target = None
         self.write_log(vinc.log.Level.Info, "sender started")
         print("ready sender")
 
@@ -46,12 +48,18 @@ class Module(vinc.BaseModule, mode=vinc.RunMode.FrameworkLoop):
 
     def request_count(self, target):
         # Submit an asynchronous RPC; on_count_reply handles the result later.
-        request = vinc.make_message(vinc.messages.GetCountRequest)
         try:
-            self.context.call_rpc(
-                vinc.messages.GetCountRequest, vinc.messages.GetCountResponse,
-                target, "get_count", request, self.on_count_reply
-            )
+            if target != self.target:
+                client = self.context.rpc_client(
+                    vinc.messages.GetCountRequest, vinc.messages.GetCountResponse,
+                    f"{target}.get_count", self.on_count_reply
+                )
+                if self.client is not None:
+                    self.client.close()
+                self.client = client
+                self.target = target
+            request = self.client.make_request()
+            self.client.call(request)
         except vinc.VincError as error:
             self.write_log(vinc.log.Level.Error, f"RPC request failed: {error}")
             print(f"RPC failed: {error}")
@@ -92,6 +100,8 @@ class Module(vinc.BaseModule, mode=vinc.RunMode.FrameworkLoop):
 
     def on_stop(self):
         # Shutdown hook: called during normal shutdown to clean up this module.
+        if self.client is not None:
+            self.client.close()
         self.publisher.close()
         self.write_log(vinc.log.Level.Info, "sender stopped")
         print("stopped sender")

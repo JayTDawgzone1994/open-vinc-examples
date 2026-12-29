@@ -33,7 +33,7 @@ public:
         return {};
     }
 
-    vinc::Result<std::int32_t> module_interface(std::vector<std::string>) override {
+    vinc::Result<vinc::CommandReply> module_interface(std::vector<std::string>) override {
         // This example only receives messages; it has no receiver commands.
         std::cout << "This receiver has no commands" << std::endl;
         return 1;

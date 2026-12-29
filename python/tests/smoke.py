@@ -130,6 +130,18 @@ def counter(shell):
     assert "stopped receiver" in shell.transcript, shell.transcript
 
 
+def health(shell):
+    shell.wait_for("VINC ready")
+    shell.command("watchSubscriber", "Started watch")
+    shell.command("shell health watch", "waiting_for_sample")
+    shell.command("counterPublisher", "Started sender")
+    shell.command("sender send", "sample sequence=1")
+    shell.command("shell health watch", "first_sample_received")
+    shell.command("sender send", "sample sequence=2")
+    shell.command("watch status", "samples=2")
+    shell.finish()
+
+
 def custom_message(shell):
     shell.wait_for("VINC ready")
     shell.command("sensorSubscriber", "Started receiver")
@@ -376,7 +388,7 @@ def main():
             "hello": hello, "counter": counter, "parameters": parameters,
             "rpc": rpc, "startup": startup_scripts,
             "logging": logging,
-            "custom_message": custom_message,
+            "custom_message": custom_message, "health": health,
         }
         selected = sys.argv[4:] or list(scenarios)
         for name in selected:
@@ -386,7 +398,7 @@ def main():
             log_directory = None
             log_files_before = set()
             if name in ("parameters", "logging"):
-                cache = (app.parent / "CMakeCache.txt").read_text(encoding="utf-8")
+                cache = (app.parent.parent / "CMakeCache.txt").read_text(encoding="utf-8")
                 identity = re.search(r"^VINC_NAME:STRING=([A-Za-z0-9_-]+)$", cache, re.MULTILINE)
                 if identity is None:
                     raise AssertionError("Cannot locate the example's parameter file")

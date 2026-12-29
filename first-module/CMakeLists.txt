@@ -18,11 +18,6 @@ add_module(hello_module
 
 vinc_add_app(Vinc INSTANCE_NAME "${VINC_NAME}" VINC_BUILD_CONFIG vinc.conf)
 
-# Keep the tutorial's executable path stable. Tcl deployment follows this target.
-set_target_properties(Vinc PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
-    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}"
-    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}"
-)
+vinc_set_app_output_directory(Vinc "${CMAKE_BINARY_DIR}/app")
 
 include(tests/CMakeLists.txt)

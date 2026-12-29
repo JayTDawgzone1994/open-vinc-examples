@@ -1,7 +1,7 @@
 # Open-VINC Examples
 
-獨立 C++／Python 入門範例：先運行一個 Module，再讓兩個 Module 傳遞計數訊息。框架對應穩定 `main` 的 **v0.2.0**，
-來源 commit `33b9c7c0e83b50e68a8d8ab5a0efbea2d91d0226`。本專案使用公開 SDK 與 CMake functions。
+獨立 C++／Python 入門範例：先運行一個 Module，再讓兩個 Module 傳遞計數訊息。框架對應穩定 `main` 的 **v0.3.2**，
+來源 commit `868c951d9259b9cdb7ee316a1f868a9230abccc1`。本專案使用公開 SDK 與 CMake functions。
 
 ## 教學順序
 
@@ -15,8 +15,11 @@
 | 第一個 RPC | 同一個根目錄入口，新增 `rpc/` | `sender count` 請求 receiver 的接收數量 |
 | 使用啟動腳本 | 同一個 RPC 範例 | `-S` 與 `srun` 共用 scripts/rpc-startup.tcl |
 | 讓模組輸出日誌 | 同一個根目錄入口，新增 `logging/` | 四種等級、來源過濾與 Shell 顯示過濾 |
+| 健康狀態 | `monitoring/` 與 `python/modules/watchSubscriber/` | 區分待命與收到第一筆資料 |
+| 本機控制 | `monitoring/status.py` | 透過 vinc-pytools 查詢健康狀態和結構化計數 |
+| 跨 App 訂閱 | C++ 來源與 Python 接收端 | `watchSubscriber @robot1/tutorial/counter` |
 
-兩個入口獨立配置，使用不同建置目錄，共用 `framework/open-vinc`。原有根目錄命令仍建置計數範例。
+三個入口獨立配置，使用不同建置目錄，共用 `framework/open-vinc`。原有根目錄命令仍建置計數範例。
 
 ## 取得相依
 
@@ -31,7 +34,7 @@ npm ci --prefix framework/open-vinc/src/vinc/ui/web
 需要 CMake 3.20 以上、Ninja，以及支援本框架所用 C++23 功能的工具鏈。
 Windows 使用 MSVC 19.44 以上的開發者環境，Tcl 需要 NMAKE。App 配置需要 Python 3.11 以上；
 內建 UI 的建置需要 Node.js 與 npm。純 C++ App 不需要 Python Module 的 Development.Module 檔案。
-Windows、Linux、macOS 的框架與 SDK 驗證見框架文件；本範例的本輪結果見下方 v0.2.0 更新紀錄。
+Windows、Linux、macOS 的框架與 SDK 驗證見框架文件；本範例的本輪結果見下方 v0.3.2 更新紀錄。
 
 ## 第一個運行模組
 
@@ -53,13 +56,13 @@ Release 改用 `build/first-module-release` 與 `-DCMAKE_BUILD_TYPE=Release`。
 等待 `hello started` 與 `Started hello`，以 `help` 查看實例狀態，最後用 `exit` 關閉。
 
 ```powershell
-.\build\first-module-debug\Vinc.exe --shell-port 0
+.\build\first-module-debug\app\Vinc.exe --shell-port 0
 ```
 
 關閉前一次中央後，也可使用附帶的啟動腳本；腳本返回後仍在 Shell 輸入 `exit`：
 
 ```powershell
-.\build\first-module-debug\Vinc.exe --shell-port 0 -S first-module/scripts/startup.tcl
+.\build\first-module-debug\app\Vinc.exe --shell-port 0 -S first-module/scripts/startup.tcl
 ```
 
 `HelloModule` 是 C++ 類別，`hello_module` 是 CMake target，`helloModule` 是 ModuleType，
@@ -69,7 +72,7 @@ App 與模組部署由 `vinc_add_app()` 管理；應一併保留產出的資源�
 
 `hello.shell` 實際執行中央與同一份啟動腳本，在 20 秒期限內驗證啟停輸出順序與中央正常退出。
 測試透過 Tcl 同步建立 Module，不使用固定 sleep。它不涵蓋 Ctrl+C、強制崩潰或跨平台行為。
-Windows CI 的 Debug／Release matrix 已包含兩個入口；遠端結果以 Actions 為準。
+Windows CI 的 Debug／Release matrix 已包含原生與 Python 入口；遠端結果以 Actions 為準。
 
 ## 計數範例：建置與測試
 
@@ -83,16 +86,32 @@ Release 使用另一個目錄 `build/release` 及 `-DCMAKE_BUILD_TYPE=Release`�
 `COUNTER_BUILD_TESTS` 控制本範例測試；`BUILD_TESTING=OFF` 只關閉框架自己的內部測試。
 使用 Ninja 單組態 generator，符合固定版本 Tcl 的建置契約。
 
+## Python 模組
+
+在 MSVC 開發者 PowerShell 從專案根目錄執行。若已有可用的 `.venv` 可略過第一行。
+
+```powershell
+py -3.13 -m venv .venv
+cmake -S python -B build/python -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/python
+.\build\python\app\Vinc.exe --python .\.venv\Scripts\python.exe
+```
+
+修改 `python/modules/` 的原始檔後關閉 App 並重建。`add_python_module()` 提供檔案清單，
+`python/vinc.conf.in` 選擇要部署的 Module，成品位於 `app/runtime/modules/python/`。
+請一起保留 `runtime/`、`.vinc-app-owner` 與 `.vinc-owned-files`。使用其他環境時以
+`-DTUTORIAL_PYTHON_EXECUTABLE=完整路徑` 指定 Module 直譯器，執行時指定相同環境。
+
 ## 實際操作
 
 從專案根目錄執行；Windows：
 
 ```powershell
-.\build\debug\Vinc.exe --shell-port 0 -S scripts/startup.tcl
+.\build\debug\app\Vinc.exe --shell-port 0 -S scripts/startup.tcl
 ```
 
-POSIX 對應執行檔是 `./build/debug/Vinc`。本專案明確將中央輸出到建置根目錄。
-`--shell-port 0` 避免占用固定的 5500 port；所有中央選項須放在 `-S` 之前。
+POSIX 對應執行檔是 `./build/debug/app/Vinc`。完整成品位於建置目錄下的 `app/`。
+`--shell-port 0` 避免占用固定的 31410 port；所有中央選項須放在 `-S` 之前。
 App 使用自身執行檔提供 Host 角色，不需要獨立 ModuleHost.exe；部署時一併保留產出的模組、資源與授權目錄。
 
 在 **Vinc Shell** 輸入以下命令；每次等待看見接收輸出後再送下一筆：
@@ -112,6 +131,16 @@ exit
 未知指令或多餘參數會印出 `Usage: receiver [status|reset]` 並回傳 1，Module 保持運行；
 正常指令回傳 0，單獨輸入 `receiver` 仍等同 `receiver status`。
 
+## 健康狀態與本機控制
+
+從新 App 啟動 `watchSubscriber` 和 `counterPublisher`，用 `shell health watch` 檢查
+`waiting_for_sample`。送出 `sender send`，看到 `sample sequence=1` 後，原因應變為
+`first_sample_received`。`watch status` 同時印出計數並回傳 `samples` 欄位。
+
+管理端範例 `monitoring/status.py` 連到以 `--control` 啟動的 C++ `counter-example`。
+僅在受信任的本機環境啟用。完整操作見[官網教學](https://openvinc.com/zh-tw/guides/control-api/)。
+跨 App 的 `@來源/Topic` 則需另外啟用網路服務，見[雙 App 練習](https://openvinc.com/zh-tw/guides/remote-topics/)。
+
 ## 閱讀順序與契約
 
 1. `messages/CounterSample.msg`：只定義 sequence，時間與發布者由框架填入。
@@ -123,7 +152,7 @@ exit
 ModuleType 為 `counterPublisher`／`counterSubscriber`，固定實例名稱為 `sender`／`receiver`；
 第一篇不提供 --name，重複啟動同名實例會被拒絕。兩個 Module 都使用 FrameworkLoop，
 callback 與 Shell hook 由同一個 pump 執行緒派送，不增加使用者執行緒。
-Publisher 省略容量選項，使用 v0.2.0 的 PublisherOptions 預設值。
+Publisher 省略容量選項，登記時由中央解析當前的容量設定。
 Subscriber 也省略選項，預設從 OldestRetained 接收，max_message_bytes=0 不另設接收大小上限；Publisher 的容量限制仍然存在。
 讀者過慢時仍可能被覆蓋，這不是每筆必達保證。
 OldestRetained 允許讀取 Publisher 加入時仍保留的資料；不能補回已覆蓋內容。
@@ -134,7 +163,7 @@ Receiver callback 取得已複製且驗證的本地訊息，應用程式不持�
 - `counter.lifecycle`：透過真實 App／Shell 啟動模組，核對不同 PID、
   訊息 1／2／3 與 publisher metadata、status／reset、錯誤命令與額外參數不改變計數、
   reset 後繼續接收，以及正常關閉與中央程序結束；
-  由共用 Shell 驅動器執行計數、參數、RPC、腳本、日誌與自訂訊息情境；依實際輸出等待並有明確期限。
+  由共用 Shell 驅動器執行計數、參數、RPC、腳本、日誌、自訂訊息與健康回報情境；依實際輸出等待並有明確期限。
 - `counter.shell`：實際執行 Vinc、範例啟動腳本、發送命令、reset、錯誤命令與 exit，檢查正常退出。
   訊息內容、獨立 PID 與中央正常退出由 lifecycle 驅動器驗證。
 
@@ -142,6 +171,20 @@ Receiver callback 取得已複製且驗證的本地訊息，應用程式不持�
 
 - 指定實例名稱與更多使用者應用範例可另行加入；平台驗證紀錄由框架維護。
 - Ctrl+C 的行為沿用框架；本範例新增的測試驗證 exit／Manager 正常停止，不宣稱新增訊號測試。
+
+## v0.3.2 更新紀錄
+
+- App 使用 `vinc_set_app_output_directory`，測試以 `vinc_get_app_path` 找到成品。Python Module 由 CMake 登記、設定檔選取。
+- C++ 命令改為 `Result<CommandReply>`。RPC 與日誌範例使用完整服務位址和可重用的非同步 Client。
+- Windows x64、MSVC、Ninja、CPython 3.13.12。Debug 與 Release 都完成原生 App 2/2、Hello 1/1、Python 1/1。
+  Python 先前的 DLL 匯入問題在此版已未重現。CI 加入兩種組態的 Python 測試，遠端結果以 Actions 為準。
+- 實測 `vinc-pytools` 查詢健康狀態、送出指令、讀出 `samples` 從 0 到 1。C++ 和 Python App 各自安裝後，
+  經同機 loopback 完成跨 App 收發。C++ Release 安裝副本另通過計數與健康測試。兩台實體電腦的操作依框架文件整理。
+- Windows 的相對安裝目錄遭部署工具拒絕，改用 PowerShell `--prefix "$PWD/package/cpp"` 等絕對路徑後通過。
+
+## 歷史驗證紀錄
+
+下方舊版本的命令和目錄只記錄當時測試環境。現行操作請以上方教學為準。
 
 ## 單一 Module 實機紀錄（2026-10-25）
 

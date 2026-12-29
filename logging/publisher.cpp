@@ -32,7 +32,7 @@ public:
         return {};
     }
 
-    vinc::Result<std::int32_t> module_interface(std::vector<std::string> args) override {
+    vinc::Result<vinc::CommandReply> module_interface(std::vector<std::string> args) override {
         // Command hook: called when Shell addresses this instance.
         // Return 0 for success or 1 to report a command error.
         if (!args.empty() && args.front() == get_module_name()) {
@@ -61,6 +61,7 @@ public:
 
     vinc::Result<void> on_stop() override {
         // Shutdown hook: called during normal shutdown to clean up this module.
+        client_.close();
         publisher_.reset();
         write_log(vinc::log::Level::Info, "sender stopped");
         std::cout << "stopped sender" << std::endl;
@@ -78,12 +79,22 @@ private:
 
     std::int32_t request_count(const std::string& target) {
         // Submit an asynchronous RPC; on_count_reply handles the result later.
-        auto request = vinc::make_message<vinc::GetCountRequest>();
-        auto submitted = context.call_rpc<vinc::GetCountRequest, vinc::GetCountResponse>(
-            target, "get_count", *request, {},
-            [this](vinc::Result<vinc::rpc::RpcReply<vinc::GetCountResponse>> reply) {
-                on_count_reply(std::move(reply));
-            });
+        if (target != target_) {
+            auto client = context.rpc_client<vinc::GetCountRequest, vinc::GetCountResponse>(
+                target + ".get_count",
+                [this](auto reply) {
+                    on_count_reply(std::move(reply));
+                });
+            if (!client) {
+                write_log(vinc::log::Level::Error,
+                          "RPC request failed: " + vinc::error_to_string(client.error()));
+                return 1;
+            }
+            client_ = std::move(*client);
+            target_ = target;
+        }
+        auto request = client_.make_request();
+        auto submitted = client_.call(*request);
         if (!submitted) {
             write_log(vinc::log::Level::Error,
                       "RPC request failed: " + vinc::error_to_string(submitted.error()));
@@ -131,6 +142,8 @@ private:
     }
 
     std::optional<vinc::message_bus::Publisher<vinc::CounterSample>> publisher_;
+    vinc::rpc::RpcClient<vinc::GetCountRequest, vinc::GetCountResponse> client_;
+    std::string target_;
     std::uint64_t next_sequence_ = 1;
 };
 
